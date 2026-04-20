@@ -1,0 +1,208 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="inertial_macros.xacro" />
+  <xacro:include filename="lidar.xacro" />
+  <!-- Gazebo colors (URDF materials don't work in Gazebo) -->
+  <gazebo reference="chassis">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="left_wheel">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+  <gazebo reference="right_wheel">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+  <gazebo reference="caster">
+    <material>Gazebo/Black</material>
+    <!-- Frictionless caster so it doesn't resist turning -->
+    <mu1 value="0.001"/>
+    <mu2 value="0.001"/>
+  </gazebo>
+  <gazebo reference="laser_frame">
+    <material>Gazebo/Orange</material>
+  </gazebo>
+  <xacro:macro name="robot_core">
+
+    <xacro:property name="laser_radius" value="0.04"/>
+    <xacro:property name="laser_height" value="0.05"/>
+    <xacro:property name="laser_mass" value="0.25"/>
+    <xacro:property name="axle_from_rear" value="0.15"/>  <!-- try 0.06 then tune -->    <!-- Dimensions (m) -->
+    <xacro:property name="base_L" value="0.445"/>
+    <xacro:property name="base_W" value="0.393"/>
+    <xacro:property name="base_H" value="0.237"/>
+
+    <xacro:property name="wheel_diam" value="0.1953"/>
+    <xacro:property name="wheel_r" value="${wheel_diam/2.0}"/>
+    <xacro:property name="wheel_w" value="0.0474"/>
+
+    <xacro:property name="wheel_separation" value="0.4404"/>
+    <xacro:property name="wheel_y" value="${wheel_separation/2.0}"/>
+
+    <xacro:property name="caster_r" value="0.0375"/>
+    <xacro:property name="camera_x" value="0.0"/>
+    <xacro:property name="camera_y" value="0.0"/>
+    <xacro:property name="camera_z" value="0.61"/>
+    <xacro:property name="camera_mass" value="0.10"/>
+    <xacro:property name="camera_size_x" value="0.08"/>
+    <xacro:property name="camera_size_y" value="0.03"/>
+    <xacro:property name="camera_size_z" value="0.03"/>
+
+    <!-- Materials -->
+    <material name="white"><color rgba="1 1 1 1"/></material>
+    <material name="orange"><color rgba="1 0.3 0.1 1"/></material>
+    <material name="blue"><color rgba="0.2 0.2 1 1"/></material>
+    <material name="black"><color rgba="0 0 0 1"/></material>
+
+    <!-- Nav2-friendly frames -->
+    <link name="base_footprint"/>
+    <link name="base_link"/>
+
+    <!-- base_footprint is on ground (z=0). base_link is at axle height (z=wheel_r). -->
+    <joint name="base_footprint_joint" type="fixed">
+      <parent link="base_footprint"/>
+      <child link="base_link"/>
+      <origin xyz="0 0 ${wheel_r}" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Chassis: relative to base_link (axle height) -->
+    <joint name="chassis_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="chassis"/>
+      <origin xyz="${base_L/2.0 - axle_from_rear} 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="chassis">
+      <visual>
+        <!-- chassis is centered at its link origin -->
+        <origin xyz="0 0 ${base_H/2.0}" rpy="0 0 0"/>
+        <geometry>
+          <box size="${base_L} ${base_W} ${base_H}"/>
+        </geometry>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <!-- chassis is centered at its link origin -->
+        <origin xyz="0 0 ${base_H/2.0}" rpy="0 0 0"/>
+        <geometry>
+          <box size="${base_L} ${base_W} ${base_H}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_box mass="5.28" x="${base_L}" y="${base_W}" z="${base_H}">
+          <origin xyz="0 0 ${base_H/2.0}" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <!-- LEFT WHEEL -->
+    <joint name="left_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="left_wheel"/>
+      <!-- wheels are at axle height, so z=0 in base_link frame -->
+      <origin xyz="0 ${wheel_y} 0" rpy="-${pi/2} 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+
+    <link name="left_wheel">
+      <visual>
+        <geometry>
+          <cylinder length="${wheel_w}" radius="${wheel_r}"/>
+        </geometry>
+        <material name="blue"/>
+      </visual>
+      <collision>
+        <geometry>
+          <cylinder length="${wheel_w}" radius="${wheel_r}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_cylinder mass="0.594" length="${wheel_w}" radius="${wheel_r}">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_cylinder>
+    </link>
+
+    <!-- RIGHT WHEEL -->
+    <joint name="right_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="right_wheel"/>
+      <origin xyz="0 ${-wheel_y} 0" rpy="${pi/2} 0 0"/>
+      <axis xyz="0 0 -1"/>
+    </joint>
+
+    <link name="right_wheel">
+      <visual>
+        <geometry>
+          <cylinder length="${wheel_w}" radius="${wheel_r}"/>
+        </geometry>
+        <material name="blue"/>
+      </visual>
+      <collision>
+        <geometry>
+          <cylinder length="${wheel_w}" radius="${wheel_r}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_cylinder mass="0.594" length="${wheel_w}" radius="${wheel_r}">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_cylinder>
+    </link>
+
+    <!-- CASTER (visual only) -->
+    <joint name="caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="caster"/>
+      <!-- base_link is at axle height, so caster center z is (caster_r - wheel_r) -->
+      <origin xyz="0.2 0 ${caster_r - wheel_r}" rpy="0 0 0"/>
+    </joint>
+
+    <link name="caster">
+      <visual>
+        <geometry>
+          <sphere radius="${caster_r}"/>
+        </geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${caster_r}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_sphere mass="0.132" radius="${caster_r}">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_sphere>
+    </link>
+     <!-- CAMERA -->
+    <joint name="camera_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="camera_link"/>
+      <origin xyz="${camera_x} ${camera_y} ${camera_z}" rpy="0 0 0"/>
+    </joint>
+
+    <link name="camera_link">
+      <visual>
+        <geometry>
+          <box size="${camera_size_x} ${camera_size_y} ${camera_size_z}"/>
+        </geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <geometry>
+          <box size="${camera_size_x} ${camera_size_y} ${camera_size_z}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_box mass="${camera_mass}" x="${camera_size_x}" y="${camera_size_y}" z="${camera_size_z}">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <joint name="camera_optical_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="camera_link_optical"/>
+      <origin xyz="0 0 0" rpy="-${pi/2} 0 -${pi/2}"/>
+    </joint>
+    <link name="camera_link_optical"/>
+
+    <xacro:lidar
+        parent_link="chassis"
+        xyz="${base_L/2.0 - 0.05} 0 ${base_H + 0.01}"
+        rpy="0 0 0"/>
+
+  </xacro:macro>
+
+</robot>
